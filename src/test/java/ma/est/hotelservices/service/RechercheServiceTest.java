@@ -96,4 +96,13 @@ class RechercheServiceTest {
     void convertirCapaciteInvalideDoitRetournerZero() {
         assertEquals(0, service.convertirCapacite("invalide"));
     }
+
+    @Test
+    @DisplayName("Demande null : liste vide sans exception")
+    void demandeNulleDoitDonnerUneListeVide() {
+        List<Chambre> resultat = service.rechercher(chambres, null,
+                reservations, disponibiliteService);
+
+        assertTrue(resultat.isEmpty());
+    }
 }

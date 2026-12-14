@@ -58,8 +58,9 @@ class ReservationIntegrationTest {
         Demande demandeC01 = demande(7, 10, 15, 2);
         Demande demandeC02 = demande(7, 12, 14, 2);
         Reservation r1 = reservationService.reserver(ch101, demandeC01, "C01");
-        assertNull(reservationService.reserver(ch101, demandeC02, "C02"));
-        assertTrue(reservationService.annuler(r1.getId(), "C01", false));
+        assertNotNull(r1, "La première réservation doit être créée");
+        Reservation r2 = reservationService.reserver(ch101, demandeC02, "C02");
+        boolean annulee = reservationService.annuler(r1.getId(), "C01", false);
 
         Reservation r3 = reservationService.reserver(ch101, demandeC02, "C02");
 
@@ -67,6 +68,8 @@ class ReservationIntegrationTest {
                 .filter(r -> r.getStatut() == StatutReservation.CONFIRMEE)
                 .collect(Collectors.toList());
         assertAll(
+                () -> assertNull(r2),
+                () -> assertTrue(annulee),
                 () -> assertNotNull(r3),
                 () -> assertTrue(reservationService.getReservations().contains(r3)),
                 () -> assertEquals(1, actives.size()),
@@ -93,6 +96,23 @@ class ReservationIntegrationTest {
                 () -> assertEquals(1, vueC02.size()),
                 () -> assertTrue(vueC02.stream().allMatch(r -> r.appartientA("C02"))),
                 () -> assertEquals(3, reservationService.getReservations().size()));
+    }
+
+    @Test
+    @DisplayName("Deux séjours consécutifs dans la même chambre sont autorisés")
+    void deuxSejoursConsecutifsDoiventEtreAcceptes() {
+        Chambre chambre = new Chambre("CH101", 2);
+        Demande premierSejour = demande(7, 10, 15, 2);
+        Demande secondSejour = demande(7, 15, 18, 2);
+
+        Reservation r1 = reservationService.reserver(chambre, premierSejour, "C01");
+        Reservation r2 = reservationService.reserver(chambre, secondSejour, "C02");
+
+        assertAll(
+                () -> assertNotNull(r1),
+                () -> assertNotNull(r2),
+                () -> assertEquals(2, reservationService.getReservations().size()),
+                () -> assertEquals(2, notif.getNotifications().size()));
     }
 
     private List<Reservation> consultationPour(String idClient) {

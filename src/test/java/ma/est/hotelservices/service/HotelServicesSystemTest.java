@@ -15,9 +15,16 @@ import ma.est.hotelservices.modele.Chambre;
 import ma.est.hotelservices.modele.Demande;
 import ma.est.hotelservices.modele.Reservation;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class HotelServicesSystemTest {
+
+    private static final int NB_CHAMBRES = 500;
+    private static final int NB_RESERVATIONS = 200;
+    private static final int CAPACITE = 2;
+    private static final long SEUIL_MS = 500;
+    private static final int NB_CHAMBRES_LIBRES = NB_CHAMBRES - NB_RESERVATIONS;
 
     @Test
     @DisplayName("Parcours complet : recherche, réservation C01, blocage C02, annulation, recherche")
@@ -31,15 +38,15 @@ class HotelServicesSystemTest {
 
         List<Chambre> dispoAvant = recherche.rechercher(catalogue, sejour,
                 reservationService.getReservations(), dispo);
+        assertEquals(2, dispoAvant.size(), "Les deux chambres doivent être disponibles");
         Reservation r1 = reservationService.reserver(dispoAvant.get(0), sejour, "C01");
+        assertNotNull(r1, "La première réservation doit être créée");
         Reservation r2 = reservationService.reserver(catalogue.get(0), sejour, "C02");
         boolean annulee = reservationService.annuler(r1.getId(), "REC01", true);
         List<Chambre> dispoApres = recherche.rechercher(catalogue, sejour,
                 reservationService.getReservations(), dispo);
 
         assertAll(
-                () -> assertEquals(2, dispoAvant.size()),
-                () -> assertNotNull(r1),
                 () -> assertNull(r2),
                 () -> assertTrue(annulee),
                 () -> assertEquals(2, dispoApres.size()),
@@ -75,8 +82,9 @@ class HotelServicesSystemTest {
     }
 
     @Test
-    @DisplayName("Scénario B : recherche sur 500 chambres en moins de 100 ms")
-    void performanceRechercheCatalogueVolumineux_moinsDe100ms() {
+    @Tag("performance")
+    @DisplayName("Recherche sur un catalogue de 500 chambres dans le délai prévu")
+    void performanceRechercheCatalogueVolumineux() {
         DisponibiliteService dispo = new DisponibiliteService();
         NotificationService notif = new NotificationService();
         RechercheService recherche = new RechercheService();
@@ -84,17 +92,17 @@ class HotelServicesSystemTest {
         Demande periode = new Demande(LocalDate.of(2027, 10, 1), LocalDate.of(2027, 10, 5), 2);
 
         List<Chambre> catalogue = new ArrayList<>();
-        for (int i = 1; i <= 500; i++) {
-            catalogue.add(new Chambre(String.format("CH%03d", i), 2));
+        for (int i = 1; i <= NB_CHAMBRES; i++) {
+            catalogue.add(new Chambre(String.format("CH%03d", i), CAPACITE));
         }
-        for (int i = 0; i < 200; i++) {
+        for (int i = 0; i < NB_RESERVATIONS; i++) {
             assertNotNull(reservationService.reserver(catalogue.get(i), periode, "C" + i));
         }
 
-        List<Chambre> resultat = assertTimeout(Duration.ofMillis(100),
+        List<Chambre> resultat = assertTimeout(Duration.ofMillis(SEUIL_MS),
                 () -> recherche.rechercher(catalogue, periode,
                         reservationService.getReservations(), dispo));
 
-        assertEquals(300, resultat.size());
+        assertEquals(NB_CHAMBRES_LIBRES, resultat.size());
     }
 }

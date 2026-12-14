@@ -15,7 +15,6 @@ import ma.est.hotelservices.modele.Demande;
 import ma.est.hotelservices.modele.Reservation;
 import ma.est.hotelservices.modele.StatutReservation;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -185,12 +184,26 @@ class ReservationServiceTest {
     }
 
     @Test
-    @Disabled("Défaut connu (Sonar, ligne 79) : trouver() utilise == au lieu de equals(). "
-            + "À réactiver si le code de production est corrigé.")
     @DisplayName("Consultation avec l'identifiant littéral \"R01\"")
     void consultationAvecIdentifiantLitteralDevraitFonctionner() {
         service.reserver(chambre, demande, "C01");
 
         assertNotNull(service.consulter("R01", "C01", false));
+    }
+
+    @Test
+    @DisplayName("Les paramètres invalides ne créent ni réservation ni notification")
+    void parametresInvalidesDoiventEtreRefuses() {
+        Demande datesInvalides = new Demande(
+                LocalDate.of(2027, 6, 12), LocalDate.of(2027, 6, 8), 2);
+        Demande capaciteDepassee = new Demande(demande.getArrivee(), demande.getDepart(), 3);
+
+        assertAll(
+                () -> assertNull(service.reserver(null, demande, "C01")),
+                () -> assertNull(service.reserver(chambre, null, "C01")),
+                () -> assertNull(service.reserver(chambre, datesInvalides, "C01")),
+                () -> assertNull(service.reserver(chambre, capaciteDepassee, "C01")),
+                () -> assertTrue(service.getReservations().isEmpty()),
+                () -> assertTrue(notifications.getNotifications().isEmpty()));
     }
 }
